@@ -1,5 +1,6 @@
 #include "sort.hpp"
 
+#include <limits>
 #include <utility>
 
 void biv::bubble_sort_classic(int* arr, const int size) {
@@ -187,4 +188,188 @@ void biv::shell_sort(int* arr, const int size) {
             arr[j] = value;
         }
     }
+}
+
+void biv::quick_sort(int* arr, const int beg, const int end) {
+    if (beg >= end) return;
+
+    int pivot = arr[(beg + end) / 2];
+
+    int i = beg, j = end;
+    while (i <= j) {
+        while (arr[i] < pivot) i++;
+        while (arr[j] > pivot) j--;
+        if (i <= j) std::swap(arr[i++], arr[j--]);
+    }
+
+    quick_sort(arr, beg, j);
+    quick_sort(arr, i, end);
+}
+
+void biv::merge(int* arr, int* buf, const int beg, const int mid, const int end) {
+    int i = beg, j = mid + 1, k = beg;
+
+    while (i <= mid && j <= end) {
+        if (arr[i] < arr[j]) buf[k++] = arr[i++];
+        else buf[k++] = arr[j++];
+    }
+
+    if (i > mid) {
+        while (j <= end) buf[k++] = arr[j++];
+    } else {
+        while (i <= mid) buf[k++] = arr[i++];
+    }
+
+    for (i = beg; i <= end; i++) arr[i] = buf[i];
+}
+
+void biv::merge_recursive(int* arr, int* buf, const int beg, const int end) {
+    if (beg >= end) return;
+
+    int mid = (beg + end) / 2;
+
+    merge_recursive(arr, buf, beg, mid);
+    merge_recursive(arr, buf, mid + 1, end);
+
+    merge(arr, buf, beg, mid, end);
+}
+
+void biv::heapify(int* arr, const int arr_size, const int current_root) {
+    if (current_root >= arr_size / 2) return;
+
+    int max = current_root;
+    int left = 2 * current_root + 1;
+    int right = 2 * current_root + 2;
+
+    if (arr[left] > arr[max]) {
+        max = left;
+    }
+
+    if (right < arr_size && arr[right] > arr[max]) {
+        max = right;
+    }
+
+    if (max != current_root) {
+        std::swap(arr[current_root], arr[max]);
+        heapify(arr, arr_size, max);
+    }
+}
+
+void biv::heap_sort(int* arr, const int arr_size) {
+    if (arr_size < 2) return;
+
+    for (int i = arr_size / 2 - 1; i >= 0; i--) {
+        heapify(arr, arr_size, i);
+    }
+
+    for (int i = arr_size - 1; i > 0; i--) {
+        std::swap(arr[0], arr[i]);
+        heapify(arr, i, 0);
+    }
+}
+
+void biv::intro_sort(int* arr, const int low, const int high, const int depth) {
+    if (low >= high) return;
+
+    const int size = high - low + 1;
+    const int insertion_threshold = 16;
+    if (size <= insertion_threshold) {
+        insertion_sort(arr + low, size);
+        return;
+    }
+
+    if (depth == 0) {
+        heap_sort(arr + low, size);
+        return;
+    }
+
+    int mid = low + (high - low) / 2;
+    if (arr[mid] < arr[low]) std::swap(arr[low], arr[mid]);
+    if (arr[high] < arr[low]) std::swap(arr[low], arr[high]);
+    if (arr[high] < arr[mid]) std::swap(arr[mid], arr[high]);
+    int pivot = arr[mid];
+
+    int i = low, j = high;
+    while (i <= j) {
+        while (arr[i] < pivot) i++;
+        while (arr[j] > pivot) j--;
+        if (i <= j) std::swap(arr[i++], arr[j--]);
+    }
+
+    intro_sort(arr, low, j, depth - 1);
+    intro_sort(arr, i, high, depth - 1);
+}
+
+int biv::digit(const int num, const int d) {
+    unsigned int key = static_cast<unsigned int>(num)
+        - static_cast<unsigned int>(std::numeric_limits<int>::min());
+
+    for (int i = 0; i < d && key != 0; i++) {
+        key /= 10;
+    }
+    return static_cast<int>(key % 10);
+}
+
+void biv::msd_sort(int* arr, const int beg, const int end, const int d) {
+    if (beg >= end || d < 0) return;
+
+    const int k = 10;
+    int count[k + 1] = {};
+
+    for (int i = beg; i <= end; i++) {
+        int dig = digit(arr[i], d);
+        count[dig + 1]++;
+    }
+
+    for (int i = 0; i < k; i++) {
+        count[i + 1] += count[i];
+    }
+
+    int* arr_copy = new int[end - beg + 1];
+    for (int i = beg; i <= end; i++) {
+        int dig = digit(arr[i], d);
+        arr_copy[count[dig]++] = arr[i];
+    }
+
+    for (int i = beg; i <= end; i++) {
+        arr[i] = arr_copy[i - beg];
+    }
+    delete[] arr_copy;
+
+    int start = beg;
+    for (int i = 0; i < k; i++) {
+        int bucket_end = beg + count[i] - 1;
+        msd_sort(arr, start, bucket_end, d - 1);
+        start = bucket_end + 1;
+    }
+}
+
+void biv::lsd_sort(int* arr, const int size, const int k, const int max_digits) {
+    const int radix = 10;
+    if (size < 2 || k != radix || max_digits <= 0) return;
+
+    int* arr_copy = new int[size];
+
+    for (int d = 0; d < max_digits; d++) {
+        int count[radix + 1] = {};
+
+        for (int i = 0; i < size; i++) {
+            count[digit(arr[i], d) + 1]++;
+        }
+
+        for (int i = 0; i < k; i++) {
+            count[i + 1] += count[i];
+        }
+
+        for (int i = 0; i < size; i++) {
+            int dig = digit(arr[i], d);
+            arr_copy[count[dig]++] = arr[i];
+        }
+
+        for (int i = 0; i < size; i++) {
+            arr[i] = arr_copy[i];
+        }
+    }
+
+    delete[] arr_copy;
 }

@@ -3,10 +3,11 @@
 #include <chrono>
 #include <cstdlib>
 #include <fstream>
+#include <limits>
 
 int main() {
     const int sizes[] = {10000, 100000};
-    const int sort_count = 11;
+    const int sort_count = 17;
 
     const char* names[] = {
         "Пузырёк классический",
@@ -19,7 +20,13 @@ int main() {
         "Выбором",
         "Вставками классическая",
         "Вставками с бинарным поиском",
-        "Шелла"
+        "Шелла",
+        "Быстрая сортировка",
+        "Слиянием",
+        "Пирамидальная",
+        "Introsort",
+        "MSD",
+        "LSD"
     };
 
     void (*sorts[])(int*, const int) = {
@@ -33,8 +40,36 @@ int main() {
         biv::selection_sort,
         biv::insertion_sort,
         biv::binary_insertion_sort,
-        biv::shell_sort
+        biv::shell_sort,
+        [](int* arr, const int size) {
+            biv::quick_sort(arr, 0, size - 1);
+        },
+        [](int* arr, const int size) {
+            int* buf = new int[size];
+            biv::merge_recursive(arr, buf, 0, size - 1);
+            delete[] buf;
+        },
+        biv::heap_sort,
+        [](int* arr, const int size) {
+            int depth = 0;
+            for (int length = size; length > 1; length /= 2) {
+                depth += 2;
+            }
+            biv::intro_sort(arr, 0, size - 1, depth);
+        },
+        [](int* arr, const int size) {
+            const int most_significant_digit = std::numeric_limits<unsigned int>::digits10;
+            biv::msd_sort(arr, 0, size - 1, most_significant_digit);
+        },
+        [](int* arr, const int size) {
+            const int radix = 10;
+            const int max_digits = std::numeric_limits<unsigned int>::digits10 + 1;
+            biv::lsd_sort(arr, size, radix, max_digits);
+        }
     };
+
+    static_assert(sizeof(names) / sizeof(names[0]) == sort_count);
+    static_assert(sizeof(sorts) / sizeof(sorts[0]) == sort_count);
 
     std::ofstream report("results.md");
     if (!report) {
@@ -47,8 +82,7 @@ int main() {
 
     std::srand(42);
 
-    for (int size_number = 0; size_number < 2; size_number++) {
-        const int size = sizes[size_number];
+    for (const int size : sizes) {
         int* original = new int[size];
 
         for (int i = 0; i < size; i++) {
